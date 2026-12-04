@@ -15,10 +15,14 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Wydanie w Releases powstaje tylko ze stałym kluczem podpisu,
+      # żeby każda wersja instalowała się jako aktualizacja.
+      HAS_KEY: ${{ secrets.KEYSTORE_PASSWORD != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -32,7 +36,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::warning::Brak sekretu KEYSTORE_PASSWORD. APK dostanie jednorazowy klucz debug i nie zainstaluje się jako aktualizacja."
+            echo "::warning::Brak sekretu KEYSTORE_PASSWORD. Build sprawdzi tylko kod, bez wydania w Releases."
           fi
 
       - name: Budowanie
@@ -49,6 +53,7 @@ jobs:
           path: tv-straznik.apk
 
       - name: Wydanie w zakładce Releases
+        if: env.HAS_KEY == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

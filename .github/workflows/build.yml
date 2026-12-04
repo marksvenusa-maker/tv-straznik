@@ -1,0 +1,58 @@
+name: Budowanie APK
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Sprawdzenie klucza podpisu
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::Brak sekretu KEYSTORE_PASSWORD. APK dostanie jednorazowy klucz debug i nie zainstaluje się jako aktualizacja."
+          fi
+
+      - name: Budowanie
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: gradle --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Plik APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk tv-straznik.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-straznik-${{ github.run_number }}
+          path: tv-straznik.apk
+
+      - name: Wydanie w zakładce Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: TV Strażnik ${{ github.run_number }} (${{ github.ref_name }})
+          target_commitish: ${{ github.sha }}
+          make_latest: "true"
+          files: tv-straznik.apk
